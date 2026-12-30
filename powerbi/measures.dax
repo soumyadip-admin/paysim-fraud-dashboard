@@ -1,0 +1,126 @@
+// =============================================================================
+// PaySim Fraud Risk Dashboard — DAX Measures
+// =============================================================================
+// How to use: In Power BI Desktop -> Home -> DAX Studio / "New Measure"
+// (or the Measures pane -> New Measure), paste a block, and change the table
+// names if Power BI renamed them. Table names below match the CSV filenames
+// without extension (e.g. fraud_by_type.csv -> fraud_by_type).
+//
+// All measures are written to work against the 8 aggregate CSVs in outputs/.
+// =============================================================================
+
+
+// ---------------------------------------------------------------------------
+// 1. CORE KPIs  (single-row table: kpi_summary)
+// ---------------------------------------------------------------------------
+Total Transactions     := SUM(kpi_summary[total_transactions])
+
+Total Amount            := SUM(kpi_summary[total_amount])
+
+Fraud Transactions      := SUM(kpi_summary[fraud_transactions])
+
+Fraud Amount            := SUM(kpi_summary[fraud_amount])
+
+// Fraud rate as a percentage (the CSV stores 0.1291 meaning 0.1291%)
+Fraud Rate %            := DIVIDE([Fraud Transactions], [Total Transactions], 0)
+
+Fraud Caught by Rule    := SUM(kpi_summary[fraud_caught_by_rule])
+
+Fraud Missed by Rule    := SUM(kpi_summary[fraud_missed_by_rule])
+
+// Rule detection rate as a percentage
+Rule Detection Rate %    := DIVIDE([Fraud Caught by Rule], [Fraud Transactions], 0)
+
+False Alarms            := SUM(kpi_summary[false_alarms])
+
+
+// ---------------------------------------------------------------------------
+// 2. BY TRANSACTION TYPE  (fraud_by_type)
+// ---------------------------------------------------------------------------
+Type Transactions       := SUM(fraud_by_type[transactions])
+
+Type Fraud Transactions := SUM(fraud_by_type[fraud_transactions])
+
+Type Fraud Amount       := SUM(fraud_by_type[fraud_amount])
+
+Type Total Amount        := SUM(fraud_by_type[total_amount])
+
+Type Fraud Rate %        := DIVIDE([Type Fraud Transactions], [Type Transactions], 0)
+
+
+// ---------------------------------------------------------------------------
+// 3. BY HOUR  (fraud_by_hour)
+// ---------------------------------------------------------------------------
+Hour Transactions       := SUM(fraud_by_hour[transactions])
+
+Hour Fraud Transactions := SUM(fraud_by_hour[fraud_transactions])
+
+Hour Fraud Rate %       := DIVIDE([Hour Fraud Transactions], [Hour Transactions], 0)
+
+
+// ---------------------------------------------------------------------------
+// 4. BY DAY  (fraud_by_day)
+// ---------------------------------------------------------------------------
+Day Transactions        := SUM(fraud_by_day[transactions])
+
+Day Fraud Transactions  := SUM(fraud_by_day[fraud_transactions])
+
+Day Fraud Amount        := SUM(fraud_by_day[fraud_amount])
+
+Day Total Amount        := SUM(fraud_by_day[total_amount])
+
+// Running total of fraud transactions across sim_day
+Cumulative Fraud        :=
+    CALCULATE(
+        SUM(fraud_by_day[fraud_transactions]),
+        FILTER(
+            ALL(fraud_by_day),
+            fraud_by_day[sim_day] <= MAX(fraud_by_day[sim_day])
+        )
+    )
+
+
+// ---------------------------------------------------------------------------
+// 5. BY AMOUNT BAND  (fraud_by_amount_band)
+// ---------------------------------------------------------------------------
+Band Transactions       := SUM(fraud_by_amount_band[transactions])
+
+Band Fraud Transactions := SUM(fraud_by_amount_band[fraud_transactions])
+
+Band Fraud Rate %       := DIVIDE([Band Fraud Transactions], [Band Transactions], 0)
+
+
+// ---------------------------------------------------------------------------
+// 6. SENDER ZERO-BALANCE PATTERN  (sender_zero_balance_pattern)
+// ---------------------------------------------------------------------------
+Sender Transactions     := SUM(sender_zero_balance_pattern[transactions])
+
+Sender Fraud Transactions := SUM(sender_zero_balance_pattern[fraud_transactions])
+
+Sender Fraud Rate %     := DIVIDE([Sender Fraud Transactions], [Sender Transactions], 0)
+
+
+// ---------------------------------------------------------------------------
+// 7. DETECTION OUTCOMES  (detection_outcomes)
+// ---------------------------------------------------------------------------
+// Caught (flagged) count — filter the outcome row
+Detection Caught        :=
+    CALCULATE(
+        SUM(detection_outcomes[transactions]),
+        detection_outcomes[detection_outcome] = "Caught (flagged)"
+    )
+
+// Missed (not flagged) count
+Detection Missed        :=
+    CALCULATE(
+        SUM(detection_outcomes[transactions]),
+        detection_outcomes[detection_outcome] = "Missed (not flagged)"
+    )
+
+
+// ---------------------------------------------------------------------------
+// 8. HELPER / CONDITIONAL FORMAT FLAG
+// ---------------------------------------------------------------------------
+// Flags rows where fraud rate exceeds the overall baseline, for conditional
+// formatting on tables. Compare any rate measure against the global rate.
+Is High Risk Type       := IF([Type Fraud Rate %] > [Fraud Rate %], 1, 0)
