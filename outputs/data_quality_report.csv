@@ -1,0 +1,7 @@
+check,value,note
+raw_row_count,6362620,"PaySim original = 6,362,620"
+null_rows_any_column,0,
+exact_duplicate_rows,0,
+zero_or_negative_amount,16,All are fraud CASH_OUT rows - kept and flagged
+orig_balance_mismatch_cashout_transfer,11420,Kept and flagged (balance_mismatch_flag)
+clean_row_count,6362620,must equal raw_row_count

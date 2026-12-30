@@ -1,0 +1,16 @@
+# Data (large / licensed separately) — see data/README.md
+data/raw/
+data/clean/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

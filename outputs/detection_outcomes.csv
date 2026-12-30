@@ -1,0 +1,4 @@
+detection_outcome,transaction_type,transactions
+Caught (flagged),TRANSFER,16
+Missed (not flagged),CASH_OUT,4116
+Missed (not flagged),TRANSFER,4081
