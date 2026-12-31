@@ -22,34 +22,80 @@ import streamlit as st
 # ════════════════════════════════════════════════════════════
 CUSTOM_CSS = """
 <style>
-    /* ── Dynamic animated gradient background ── */
+    /* ── Dynamic flowing aurora background ── */
+    /* Inject animated gradient blob layers behind everything */
     .stApp {
-        background: #0b1120;
+        background: #060a14;
         color: #e2e8f0;
-        animation: bgShift 20s ease-in-out infinite;
+        position: relative;
+        overflow-x: hidden;
     }
 
-    @keyframes bgShift {
-        0%, 100% {
-            background:
-                radial-gradient(ellipse 80% 60% at 20% 0%, rgba(59,130,246,0.08) 0%, transparent 50%),
-                radial-gradient(ellipse 60% 50% at 80% 100%, rgba(168,85,247,0.07) 0%, transparent 50%),
-                radial-gradient(ellipse 50% 40% at 50% 50%, rgba(6,182,212,0.04) 0%, transparent 50%),
-                #0b1120;
+    /* Floating gradient blob layers */
+    .stApp::before {
+        content: "";
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        z-index: -2;
+        background:
+            radial-gradient(circle 600px at 15% 20%, rgba(59,130,246,0.18) 0%, transparent 60%),
+            radial-gradient(circle 500px at 85% 30%, rgba(168,85,247,0.14) 0%, transparent 60%),
+            radial-gradient(circle 550px at 30% 75%, rgba(6,182,212,0.12) 0%, transparent 60%),
+            radial-gradient(circle 450px at 80% 85%, rgba(239,68,68,0.10) 0%, transparent 60%),
+            radial-gradient(circle 400px at 50% 50%, rgba(245,158,11,0.06) 0%, transparent 60%),
+            #060a14;
+        animation: auroraFlow 15s ease-in-out infinite alternate;
+    }
+
+    /* Second layer — drifting blobs with different speed */
+    .stApp::after {
+        content: "";
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        z-index: -1;
+        background:
+            radial-gradient(circle 400px at 70% 15%, rgba(34,197,94,0.10) 0%, transparent 55%),
+            radial-gradient(circle 350px at 20% 60%, rgba(59,130,246,0.12) 0%, transparent 55%),
+            radial-gradient(circle 300px at 90% 70%, rgba(168,85,247,0.10) 0%, transparent 55%),
+            radial-gradient(circle 250px at 40% 90%, rgba(6,182,212,0.08) 0%, transparent 55%);
+        animation: auroraDrift 25s ease-in-out infinite alternate;
+        mix-blend-mode: screen;
+    }
+
+    /* Aurora flow — moves glow positions across the canvas */
+    @keyframes auroraFlow {
+        0% {
+            background-position:
+                15% 20%, 85% 30%, 30% 75%, 80% 85%, 50% 50%, 0 0;
+            transform: scale(1) rotate(0deg);
+        }
+        50% {
+            background-position:
+                60% 40%, 20% 60%, 85% 30%, 40% 90%, 70% 20%, 0 0;
+            transform: scale(1.1) rotate(3deg);
+        }
+        100% {
+            background-position:
+                80% 70%, 30% 10%, 50% 50%, 10% 40%, 90% 80%, 0 0;
+            transform: scale(1.05) rotate(-2deg);
+        }
+    }
+
+    /* Aurora drift — slower, screen-blended overlay */
+    @keyframes auroraDrift {
+        0% {
+            transform: translate(0, 0) scale(1);
         }
         33% {
-            background:
-                radial-gradient(ellipse 70% 55% at 70% 10%, rgba(168,85,247,0.08) 0%, transparent 50%),
-                radial-gradient(ellipse 60% 50% at 15% 90%, rgba(59,130,246,0.07) 0%, transparent 50%),
-                radial-gradient(ellipse 50% 40% at 50% 50%, rgba(239,68,68,0.03) 0%, transparent 50%),
-                #0b1120;
+            transform: translate(-30px, 20px) scale(1.1);
         }
         66% {
-            background:
-                radial-gradient(ellipse 75% 60% at 30% 95%, rgba(6,182,212,0.08) 0%, transparent 50%),
-                radial-gradient(ellipse 65% 45% at 85% 5%, rgba(245,158,11,0.06) 0%, transparent 50%),
-                radial-gradient(ellipse 50% 40% at 50% 50%, rgba(34,197,94,0.03) 0%, transparent 50%),
-                #0b1120;
+            transform: translate(20px, -15px) scale(1.05);
+        }
+        100% {
+            transform: translate(10px, 10px) scale(1.15);
         }
     }
 
