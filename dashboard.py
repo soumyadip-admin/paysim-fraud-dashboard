@@ -964,19 +964,42 @@ else:
 
         # Viz 10: Detection Outcome Donut
         st.subheader("10. Detection Outcome Distribution")
-        fig_fa10 = go.Figure(go.Pie(
-            labels=by_outcome["detection_outcome"] + " (" + by_outcome["transaction_type"] + ")",
-            values=by_outcome["transactions"],
-            hole=0.4,
-            marker_colors=[C_SAFE if "Caught" in o else C_FRAUD for o in by_outcome["detection_outcome"]],
+        det_labels = by_outcome["detection_outcome"] + " (" + by_outcome["transaction_type"] + ")"
+        det_values = by_outcome["transactions"]
+        det_total = int(sum(det_values))
+        # Distinct, well-contrasted colors per slice
+        det_colors = [C_SAFE, C_FRAUD, C_ORANGE]
+        fig_fa10 = go.Figure()
+        fig_fa10.add_trace(go.Pie(
+            labels=det_labels,
+            values=det_values,
+            hole=0.35,
+            marker=dict(
+                colors=det_colors,
+                line=dict(color=C_DARK, width=3),
+            ),
             textinfo="label+percent",
+            textfont=dict(color=C_LIGHT, size=11),
             hovertemplate="<b>%{label}</b><br>%{value} transactions (%{percent})<extra></extra>",
         ))
+        # Center total label
+        fig_fa10.add_annotation(
+            x=0.5, y=0.5, text=f"<b>{det_total:,}</b><br><br>Total",
+            showarrow=False, font=dict(color=C_LIGHT, size=18),
+        )
         fig_fa10.update_layout(
             plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
-            height=400,
-            legend=dict(orientation="v", font=dict(color=C_LIGHT)),
-            margin=dict(l=10, r=10, t=10, b=10),
+            height=450,
+            legend=dict(
+                orientation="v",
+                x=1.02, y=0.5,
+                xanchor="left", yanchor="middle",
+                font=dict(color=C_LIGHT, size=11),
+                bgcolor="rgba(15,23,42,0.6)",
+                bordercolor="#334155",
+                borderwidth=1,
+            ),
+            margin=dict(l=10, r=80, t=10, b=10),
         )
         st.plotly_chart(fig_fa10, width='stretch')
 
