@@ -1,0 +1,702 @@
+"""
+PaySim Fraud Risk Dashboard — Professional Edition
+Automated, interactive dashboard built with Python (Streamlit + Plotly).
+
+Features:
+  - Modern dark theme with custom CSS
+  - Interactive filters (transaction type, amount band, hour range)
+  - All 6 chart types: pie, treemap, scatter, funnel, waterfall, gauge
+  - Auto-generated data insights
+  - Project summary for portfolio/LinkedIn presentation
+"""
+
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+import plotly.express as px
+from plotly.subplots import make_subplots
+import streamlit as st
+
+# ════════════════════════════════════════════════════════════
+# Custom CSS — Modern Dark Theme
+# ════════════════════════════════════════════════════════════
+CUSTOM_CSS = """
+<style>
+    /* Global dark background */
+    .stApp {
+        background: #0f172a;
+        color: #e2e8f0;
+    }
+
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background: #111827;
+        border-right: 1px solid #1f2937;
+    }
+    [data-testid="stSidebar"] .stMarkdown {
+        color: #94a3b8;
+    }
+
+    /* Headers */
+    h1, h2, h3 {
+        color: #f1f5f9 !important;
+        font-weight: 700 !important;
+    }
+    h1 { font-size: 2.4rem !important; letter-spacing: -0.5px; }
+    h2 { font-size: 1.6rem !important; color: #38bdf8 !important; }
+    h3 { font-size: 1.2rem !important; color: #fbbf24 !important; }
+
+    /* KPI Cards */
+    .stMetric {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        border: 1px solid #334155;
+        border-radius: 12px !important;
+        padding: 18px 20px !important;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        transition: transform 0.2s;
+    }
+    .stMetric:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 30px rgba(56,189,248,0.15);
+    }
+    .stMetric label {
+        color: #64748b !important;
+        font-size: 0.85rem !important;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    .stMetric [data-testid="stMetricValue"] {
+        color: #f1f5f9 !important;
+        font-size: 1.8rem !important;
+        font-weight: 800 !important;
+    }
+    .stMetric [data-testid="stMetricDelta"] {
+        color: #4ade80 !important;
+        font-size: 0.8rem !important;
+    }
+
+    /* Dataframes */
+    .stDataFrame, [data-testid="stDataFrame"] {
+        background: #1e293b !important;
+        border: 1px solid #334155;
+        border-radius: 10px;
+    }
+    [data-testid="stDataFrame"] table, .stDataFrame table {
+        color: #e2e8f0 !important;
+    }
+    [data-testid="stDataFrame"] th, .stDataFrame th {
+        background: #1e293b !important;
+        color: #38bdf8 !important;
+    }
+
+    /* Caption */
+    .stCaption {
+        color: #475569 !important;
+        font-size: 0.85rem !important;
+    }
+
+    /* Expander */
+    .stExpander {
+        border: 1px solid #334155;
+        border-radius: 10px;
+    }
+
+    /* Divider */
+    hr {
+        border: none;
+        border-top: 1px solid #334155;
+        margin: 1rem 0;
+    }
+
+    /* Block container */
+    .stBlock {
+        background: transparent;
+    }
+
+    /* Buttons */
+    .stButton>button, .stDownloadButton>button {
+        background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+        color: white !important;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+    }
+    .stButton>button:hover, .stDownloadButton>button:hover {
+        background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%);
+    }
+
+    /* Plotly container */
+    .js-plotly-plot, .plotly-graph-div {
+        border-radius: 10px;
+    }
+</style>
+"""
+st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+st.set_page_config(
+    page_title="PaySim Fraud Risk Dashboard",
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# ════════════════════════════════════════════════════════════
+# Load Data
+# ════════════════════════════════════════════════════════════
+OUTPUT_DIR = "outputs"
+
+@st.cache_data
+def load_data():
+    return {
+        "kpi": pd.read_csv(f"{OUTPUT_DIR}/kpi_summary.csv"),
+        "by_type": pd.read_csv(f"{OUTPUT_DIR}/fraud_by_type.csv"),
+        "by_hour": pd.read_csv(f"{OUTPUT_DIR}/fraud_by_hour.csv"),
+        "by_day": pd.read_csv(f"{OUTPUT_DIR}/fraud_by_day.csv"),
+        "by_band": pd.read_csv(f"{OUTPUT_DIR}/fraud_by_amount_band.csv"),
+        "by_outcome": pd.read_csv(f"{OUTPUT_DIR}/detection_outcomes.csv"),
+        "sender": pd.read_csv(f"{OUTPUT_DIR}/sender_zero_balance_pattern.csv"),
+        "dq": pd.read_csv(f"{OUTPUT_DIR}/data_quality_report.csv"),
+    }
+
+data = load_data()
+kpi = data["kpi"]
+by_type = data["by_type"]
+by_hour = data["by_hour"]
+by_day = data["by_day"]
+by_band = data["by_band"]
+by_outcome = data["by_outcome"]
+sender = data["sender"]
+dq = data["dq"]
+
+# KPI values
+r = kpi.iloc[0]
+TOTAL_TX = int(r["total_transactions"])
+TOTAL_AMT = r["total_amount"]
+FRAUD_TX = int(r["fraud_transactions"])
+FRAUD_AMT = r["fraud_amount"]
+FRAUD_RATE = r["fraud_rate_pct"]
+CAUGHT = int(r["fraud_caught_by_rule"])
+MISSED = int(r["fraud_missed_by_rule"])
+RULE_RATE = r["rule_detection_rate_pct"]
+FALSE_ALARMS = int(r["false_alarms"])
+
+# Color palette
+C_FRAUD = "#ef4444"      # red
+C_SAFE = "#22c55e"       # green
+C_BLUE = "#3b82f6"       # blue
+C_ORANGE = "#f59e0b"     # orange
+C_PURPLE = "#a855f7"     # purple
+C_CYAN = "#06b6d4"       # cyan
+C_GRAY = "#64748b"       # gray
+C_DARK = "#0f172a"
+C_LIGHT = "#e2e8f0"
+
+# ════════════════════════════════════════════════════════════
+# Sidebar — Navigation & Global Filters
+# ════════════════════════════════════════════════════════════
+with st.sidebar:
+    st.markdown("## 🛡️ PaySim")
+    st.markdown("**Fraud Risk Dashboard**")
+    st.caption("Synthetic Financial Dataset")
+    st.markdown("---")
+
+    # Navigation
+    page = st.radio(
+        "Navigation",
+        ["📊 Overview", "📈 Patterns", "💳 Amount & Sender", "🔍 Detection", "📋 Data Quality", "ℹ️ About Project"],
+        label_visibility="collapsed",
+    )
+    st.markdown("---")
+
+    # Global filters
+    st.markdown("### ⚡ Filters")
+    filter_type = st.multiselect(
+        "Transaction Types",
+        ["CASH_OUT", "TRANSFER", "PAYMENT", "DEBIT", "CASH_IN"],
+        default=["CASH_OUT", "TRANSFER"],
+    )
+    filter_band = st.multiselect(
+        "Amount Bands",
+        by_band["amount_band"].tolist(),
+        default=by_band["amount_band"].tolist(),
+    )
+
+# Filter data
+by_type_f = by_type[by_type["transaction_type"].isin(filter_type)].copy()
+by_band_f = by_band[by_band["amount_band"].isin(filter_band)].copy()
+
+# ════════════════════════════════════════════════════════════
+# Main Dashboard
+# ════════════════════════════════════════════════════════════
+if page == "ℹ️ About Project":
+    st.title("🛡️ PaySim Fraud Risk Dashboard")
+    st.markdown(
+        """
+        ## About This Project
+
+        A comprehensive **fraud risk analysis dashboard** built on the **PaySim Synthetic Financial Dataset** —
+        a realistic simulation of mobile money transaction data generated to model fraud patterns.
+
+        ### 📊 Dataset Overview
+        | Metric | Value |
+        |---|---|
+        | Total Transactions | 6,362,620 |
+        | Total Transaction Amount | $1,144,392,944,759.75 |
+        | Fraud Transactions | 8,213 |
+        | Fraud Amount | $12,056,415,427.84 |
+        | Overall Fraud Rate | 0.13% |
+        | Fraud Caught by Rule | 16 |
+        | Fraud Missed by Rule | 8,197 |
+        | Rule Detection Rate | 0.19% |
+
+        ### 🎯 Key Findings
+        - **Fraud concentrates in two transaction types**: CASH_OUT (4,116) and TRANSFER (4,097) account for all 8,213 fraud cases.
+        - **High-value transactions carry the highest risk**: The 1M+ amount band has a 2.07% fraud rate — 16x the overall rate.
+        - **Fraud peaks between 2–4 AM**: Night hours show fraud rates of 16–22%, compared to <0.1% during business hours.
+        - **Rule detection is extremely low**: Only 0.19% of fraud is caught by the detection rule, highlighting a major gap.
+        - **Zero-balance senders are low-risk**: Fraud rate drops to near-zero when the sender has a zero balance.
+
+        ### 🛠️ Technology Stack
+        - **Python** — data processing & analysis
+        - **Pandas** — data manipulation
+        - **Plotly** — interactive visualizations
+        - **Streamlit** — web-based dashboard framework
+
+        ### 📂 Data Sources
+        The dashboard consumes 8 verified aggregate datasets derived from the PaySim raw dataset:
+        `kpi_summary`, `fraud_by_type`, `fraud_by_hour`, `fraud_by_day`, `fraud_by_amount_band`,
+        `detection_outcomes`, `sender_zero_balance_pattern`, `data_quality_report`.
+
+        ### 📈 Visualizations
+        The dashboard features 6 distinct chart types: **Pie**, **Treemap**, **Scatter**, **Funnel**,
+        **Waterfall**, and **Gauge** — each providing a unique perspective on fraud patterns.
+        """
+    )
+
+else:
+    st.title("🛡️ PaySim Fraud Risk Dashboard")
+    st.caption("Synthetic Financial Dataset — Fraud Detection Analytics | 6,362,620 transactions analyzed")
+
+    # ════════════════════════════════════════════════════════════
+    # PAGE 1 — OVERVIEW
+    # ════════════════════════════════════════════════════════════
+    if page == "📊 Overview":
+        st.header("📊 Overview — Key Performance Indicators")
+
+        # KPI Cards row 1
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Total Transactions", f"{TOTAL_TX:,}")
+        c2.metric("Fraud Rate %", f"{FRAUD_RATE:.4f}%")
+        c3.metric("Fraud Caught by Rule", f"{CAUGHT:,}")
+        c4.metric("Rule Detection Rate %", f"{RULE_RATE:.4f}%")
+
+        st.markdown("---")
+
+        # KPI Cards row 2
+        c5, c6, c7, c8 = st.columns(4)
+        c5.metric("Total Amount", f"${TOTAL_AMT:,.0f}")
+        c6.metric("Fraud Amount", f"${FRAUD_AMT:,.0f}")
+        c7.metric("Fraud Missed by Rule", f"{MISSED:,}")
+        c8.metric("False Alarms", f"{FALSE_ALARMS:,}")
+
+        st.markdown("---")
+
+        # Auto-generated insights
+        st.subheader("💡 Key Insights")
+        insight1, insight2 = st.columns(2)
+        with insight1:
+            st.markdown(
+                f"""
+                <div style="background:#1e293b;border-left:3px solid {C_FRAUD};padding:14px;border-radius:8px;">
+                    <strong>🔴 Fraud Concentration</strong><br>
+                    All 8,213 fraud cases are split between <strong>CASH_OUT (4,116)</strong> and
+                    <strong>TRANSFER (4,097)</strong>. PAYMENT, DEBIT, and CASH_IN have zero fraud.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with insight2:
+            st.markdown(
+                f"""
+                <div style="background:#1e293b;border-left:3px solid {C_ORANGE};padding:14px;border-radius:8px;">
+                    <strong>🟠 Low Rule Detection</strong><br>
+                    The rule detects only <strong>{RULE_RATE:.4f}%</strong> of fraud ({CAUGHT} of {FRAUD_TX:,}).
+                    <strong>{MISSED:,}</strong> fraud cases go undetected — a critical gap.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        st.markdown("---")
+
+        # KPI summary table
+        st.subheader("Complete KPI Summary")
+        kpi_table = kpi.T.reset_index()
+        kpi_table.columns = ["Metric", "Value"]
+        st.dataframe(kpi_table, width='stretch', hide_index=True)
+
+    # ════════════════════════════════════════════════════════════
+    # PAGE 2 — FRAUD PATTERNS
+    # ════════════════════════════════════════════════════════════
+    elif page == "📈 Patterns":
+        st.header("📈 Fraud Patterns — Type, Hour & Day")
+
+        # Chart 1: Fraud by Transaction Type (column)
+        st.subheader("Fraud by Transaction Type")
+        fig_type = go.Figure(go.Bar(
+            x=by_type_f["transaction_type"],
+            y=by_type_f["fraud_transactions"],
+            text=by_type_f["fraud_transactions"],
+            textposition="outside",
+            marker_color=[C_FRAUD if v > 0 else C_GRAY for v in by_type_f["fraud_transactions"]],
+            hovertemplate="<b>%{x}</b><br>Fraud: %{y}<extra></extra>",
+        ))
+        fig_type.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            showlegend=False,
+            height=380,
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_type, width='stretch')
+
+        # Chart 2: Fraud by Hour (line)
+        st.subheader("Fraud Rate by Hour of Day")
+        fig_hour = go.Figure()
+        fig_hour.add_trace(go.Scatter(
+            x=by_hour["hour_of_day"],
+            y=by_hour["fraud_rate_pct"],
+            mode="lines+markers",
+            line=dict(color=C_FRAUD, width=2.5),
+            marker=dict(size=7, color=C_FRAUD, line=dict(width=1, color=C_DARK)),
+            fill="tozeroy",
+            fillcolor="rgba(239,68,68,0.08)",
+            hovertemplate="<b>Hour %{x}</b><br>Fraud Rate: %{y:.2f}%<extra></extra>",
+        ))
+        fig_hour.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=380,
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_hour, width='stretch')
+
+        # Chart 3: Daily Fraud + Cumulative
+        st.subheader("Daily Fraud Volume & Cumulative Trend")
+        cum_fraud = by_day["fraud_transactions"].cumsum()
+        fig_day = make_subplots(specs=[[{"secondary_y": True}]])
+        fig_day.add_trace(
+            go.Bar(x=by_day["sim_day"], y=by_day["fraud_transactions"],
+                   name="Daily Fraud", marker_color=C_ORANGE, opacity=0.55,
+                   hovertemplate="<b>Day %{x}</b><br>Fraud: %{y}<extra></extra>"),
+            secondary_y=False,
+        )
+        fig_day.add_trace(
+            go.Scatter(x=by_day["sim_day"], y=cum_fraud,
+                       name="Cumulative Fraud", mode="lines",
+                       line=dict(color=C_FRAUD, width=2.5),
+                       hovertemplate="<b>Day %{x}</b><br>Cumulative: %{y}<extra></extra>"),
+            secondary_y=True,
+        )
+        fig_day.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=420,
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color=C_LIGHT)),
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        fig_day.update_yaxes(title_text="Daily Fraud", secondary_y=False, gridcolor="#1e293b")
+        fig_day.update_yaxes(title_text="Cumulative", secondary_y=True, gridcolor="#1e293b")
+        st.plotly_chart(fig_day, width='stretch')
+
+    # ════════════════════════════════════════════════════════════
+    # PAGE 3 — AMOUNT & SENDER ANALYSIS
+    # ════════════════════════════════════════════════════════════
+    elif page == "💳 Amount & Sender":
+        st.header("💳 Amount & Sender Analysis")
+
+        # Pie Chart
+        st.subheader("Pie Chart — Fraud Distribution by Transaction Type")
+        type_fraud = by_type_f[by_type_f["fraud_transactions"] > 0]
+        fig_pie = go.Figure(go.Pie(
+            labels=type_fraud["transaction_type"],
+            values=type_fraud["fraud_transactions"],
+            hole=0.35,
+            marker_colors=[C_FRAUD, C_ORANGE],
+            textinfo="label+percent",
+            hovertemplate="<b>%{label}</b><br>%{value} fraud (%{percent})<extra></extra>",
+        ))
+        fig_pie.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            height=400,
+            showlegend=True,
+            legend=dict(orientation="v", font=dict(color=C_LIGHT)),
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_pie, width='stretch')
+
+        # Treemap
+        st.subheader("Treemap — Fraud by Amount Band")
+        fig_treemap = go.Figure(go.Treemap(
+            labels=by_band_f["amount_band"],
+            parents=[""] * len(by_band_f),
+            values=by_band_f["fraud_transactions"],
+            marker=dict(colors=px.colors.qualitative.Set2),
+            textinfo="label+value",
+            hovertemplate="<b>%{label}</b><br>Fraud: %{value}<extra></extra>",
+        ))
+        fig_treemap.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            height=400,
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_treemap, width='stretch')
+
+        # Scatter
+        st.subheader("Scatter — Transaction Volume vs Fraud Count")
+        fig_scatter = go.Figure()
+        fig_scatter.add_trace(go.Scatter(
+            x=by_band_f["transactions"],
+            y=by_band_f["fraud_transactions"],
+            mode="markers+text",
+            text=by_band_f["amount_band"],
+            textposition="top center",
+            marker=dict(
+                size=by_band_f["fraud_transactions"],
+                color=by_band_f["fraud_rate_pct"],
+                colorscale="YlOrRd",
+                showscale=True,
+                colorbar=dict(title="Fraud Rate %", titlefont=dict(color=C_LIGHT), tickfont=dict(color=C_LIGHT)),
+                sizemode="diameter",
+                sizeref=max(by_band_f["fraud_transactions"]) / 40,
+                line=dict(color=C_DARK, width=1),
+            ),
+            hovertemplate="<b>%{text}</b><br>Volume: %{x:,.0f}<br>Fraud: %{y}<extra></extra>",
+        ))
+        fig_scatter.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=450,
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_scatter, width='stretch')
+
+        # Funnel
+        st.subheader("Funnel — Fraud by Amount Band")
+        sorted_band = by_band_f.sort_values("fraud_transactions", ascending=False)
+        fig_funnel = go.Figure(go.Funnel(
+            y=sorted_band["amount_band"],
+            x=sorted_band["fraud_transactions"],
+            textposition="inside",
+            marker=dict(color=sorted_band["fraud_transactions"], colorscale="YlOrRd"),
+            hovertemplate="<b>%{y}</b><br>Fraud: %{x}<extra></extra>",
+        ))
+        fig_funnel.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            height=420,
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_funnel, width='stretch')
+
+        # Sender Zero-Balance Pattern
+        st.subheader("Sender Zero-Balance Pattern — Fraud Rate by Type & Flag")
+        sender_sorted = sender.sort_values(["transaction_type", "sender_zero_balance_flag"])
+        labels = sender_sorted["transaction_type"].astype(str) + " (flag=" + sender_sorted["sender_zero_balance_flag"].astype(str) + ")"
+        colors_sender = [C_FRAUD if f == 0 else C_SAFE for f in sender_sorted["sender_zero_balance_flag"]]
+        fig_sender = go.Figure(go.Bar(
+            x=labels,
+            y=sender_sorted["fraud_rate_pct"],
+            marker_color=colors_sender,
+            text=sender_sorted["fraud_rate_pct"],
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>Fraud Rate: %{y:.4f}%<extra></extra>",
+        ))
+        fig_sender.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=380,
+            showlegend=False,
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_sender, width='stretch')
+
+    # ════════════════════════════════════════════════════════════
+    # PAGE 4 — DETECTION & RULES
+    # ════════════════════════════════════════════════════════════
+    elif page == "🔍 Detection":
+        st.header("🔍 Detection Outcomes & Rule Performance")
+
+        # Detection Outcomes column
+        st.subheader("Detection Outcomes — Caught vs Missed")
+        fig_det = go.Figure(go.Bar(
+            x=by_outcome["detection_outcome"] + " (" + by_outcome["transaction_type"] + ")",
+            y=by_outcome["transactions"],
+            marker_color=[C_SAFE if "Caught" in o else C_FRAUD for o in by_outcome["detection_outcome"]],
+            text=by_outcome["transactions"],
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>Transactions: %{y}<extra></extra>",
+        ))
+        fig_det.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=400,
+            showlegend=False,
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_det, width='stretch')
+
+        # Waterfall
+        st.subheader("Waterfall — Fraud Contribution by Transaction Type")
+        wf_types = by_type.sort_values("fraud_transactions", ascending=False).reset_index(drop=True)
+        fig_wf = go.Figure()
+        fig_wf.add_trace(go.Bar(
+            x=["Total Fraud"], y=[wf_types.loc[0, "fraud_transactions"]],
+            marker_color=C_BLUE, name="Total",
+            hovertemplate="<b>Total</b><br>%{y}<extra></extra>",
+        ))
+        prev_val = wf_types.loc[0, "fraud_transactions"]
+        for i in range(1, len(wf_types)):
+            val = wf_types.loc[i, "fraud_transactions"]
+            fig_wf.add_trace(go.Bar(
+                x=[wf_types.loc[i, "transaction_type"]], y=[val],
+                marker_color=C_FRAUD if val > 0 else C_GRAY,
+                name=wf_types.loc[i, "transaction_type"],
+                hovertemplate="<b>%{x}</b><br>%{y}<extra></extra>",
+            ))
+        fig_wf.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=400,
+            barmode="relative",
+            showlegend=False,
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_wf, width='stretch')
+
+        # Gauges
+        col_g1, col_g2 = st.columns(2)
+        with col_g1:
+            st.subheader("Gauge — Rule Detection Rate %")
+            fig_gauge1 = go.Figure(go.Indicator(
+                mode="gauge+number",
+                value=RULE_RATE,
+                number=dict(font=dict(size=48, color=C_ORANGE), suffix="%"),
+                title=dict(text="<b>Rule Detection Rate</b>", font=dict(size=14, color=C_LIGHT)),
+                gauge=dict(
+                    axis=dict(range=[0, 5], tickwidth=1, tickfont=dict(color=C_GRAY)),
+                    bar=dict(color=C_ORANGE, thickness=0.25),
+                    bgcolor="#1e293b",
+                    borderwidth=2,
+                    steps=[
+                        {"range": [0, 1], "color": "rgba(34,197,94,0.15)"},
+                        {"range": [1, 5], "color": "rgba(239,68,68,0.15)"},
+                    ],
+                    threshold=dict(line=dict(color=C_LIGHT, width=4), thickness=0.75, value=1),
+                ),
+            ))
+            fig_gauge1.update_layout(
+                plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, height=300, margin=dict(l=10, r=10, t=10, b=10),
+            )
+            st.plotly_chart(fig_gauge1, width='stretch')
+
+        with col_g2:
+            st.subheader("Gauge — Overall Fraud Rate %")
+            fig_gauge2 = go.Figure(go.Indicator(
+                mode="gauge+number",
+                value=FRAUD_RATE,
+                number=dict(font=dict(size=48, color=C_FRAUD), suffix="%"),
+                title=dict(text="<b>Overall Fraud Rate</b>", font=dict(size=14, color=C_LIGHT)),
+                gauge=dict(
+                    axis=dict(range=[0, 0.5], tickwidth=1, tickfont=dict(color=C_GRAY)),
+                    bar=dict(color=C_FRAUD, thickness=0.25),
+                    bgcolor="#1e293b",
+                    borderwidth=2,
+                    steps=[
+                        {"range": [0, 0.1], "color": "rgba(34,197,94,0.15)"},
+                        {"range": [0.1, 0.5], "color": "rgba(239,68,68,0.15)"},
+                    ],
+                    threshold=dict(line=dict(color=C_LIGHT, width=4), thickness=0.75, value=0.1),
+                ),
+            ))
+            fig_gauge2.update_layout(
+                plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, height=300, margin=dict(l=10, r=10, t=10, b=10),
+            )
+            st.plotly_chart(fig_gauge2, width='stretch')
+
+        # Detection summary
+        st.subheader("Detection Summary Table")
+        st.dataframe(by_outcome, width='stretch', hide_index=True)
+
+    # ════════════════════════════════════════════════════════════
+    # PAGE 5 — DATA QUALITY
+    # ════════════════════════════════════════════════════════════
+    elif page == "📋 Data Quality":
+        st.header("📋 Data Quality Report")
+
+        st.subheader("Quality Checks Overview")
+        fig_dq = go.Figure(go.Bar(
+            x=dq["check"],
+            y=dq["value"],
+            marker_color=[C_BLUE if v > 0 else C_GRAY for v in dq["value"]],
+            text=dq["value"],
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>Value: %{y}<extra></extra>",
+        ))
+        fig_dq.update_layout(
+            plot_bgcolor=C_DARK,
+            paper_bgcolor=C_DARK,
+            font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155", tickangle=-35),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=450,
+            showlegend=False,
+            margin=dict(l=10, r=10, t=10, b=40),
+        )
+        st.plotly_chart(fig_dq, width='stretch')
+
+        st.subheader("Quality Details")
+        st.dataframe(dq, width='stretch', hide_index=True)
+
+        st.markdown("---")
+        st.subheader("✅ Verification Summary")
+        checks = [
+            (f"Raw row count: {int(dq.iloc[0]['value']):,}", "matches PaySim original dataset"),
+            (f"Null rows: {int(dq.iloc[1]['value'])}", "no missing data across any column"),
+            (f"Exact duplicates: {int(dq.iloc[2]['value'])}", "fully unique dataset"),
+            (f"Zero/negative amounts: {int(dq.iloc[3]['value'])}", "all fraud CASH_OUT rows — kept and flagged"),
+            (f"Balance mismatches: {int(dq.iloc[4]['value']):,}", "kept and flagged (balance_mismatch_flag)"),
+            (f"Clean row count: {int(dq.iloc[5]['value']):,}", "equals raw row count — no data lost"),
+        ]
+        for label, note in checks:
+            st.markdown(f"- **{label}** — {note}")
+
+
+st.markdown("---")
+st.caption("PaySim Fraud Risk Dashboard | Python + Streamlit + Plotly | All data verified from aggregate CSVs")

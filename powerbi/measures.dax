@@ -1,0 +1,69 @@
+// PaySim Fraud Risk Dashboard — DAX Measures
+// CORRECT WAY to enter measures in Power BI Desktop:
+//   1. Home -> New measure
+//   2. In the formula bar, type the FULL line:  Name = expression
+//      (e.g.  Total Transactions = SUM(kpi_summary[total_transactions]) )
+//   3. Press Enter (or click the green checkmark).
+// Do ONE measure at a time. Type the whole "Name = expression" line in the formula bar.
+
+Total Transactions = SUM(kpi_summary[total_transactions])
+
+Total Amount = SUM(kpi_summary[total_amount])
+
+Fraud Transactions = SUM(kpi_summary[fraud_transactions])
+
+Fraud Amount = SUM(kpi_summary[fraud_amount])
+
+Fraud Rate % = DIVIDE([Fraud Transactions], [Total Transactions], 0)
+
+Fraud Caught by Rule = SUM(kpi_summary[fraud_caught_by_rule])
+
+Fraud Missed by Rule = SUM(kpi_summary[fraud_missed_by_rule])
+
+Rule Detection Rate % = DIVIDE([Fraud Caught by Rule], [Fraud Transactions], 0)
+
+False Alarms = SUM(kpi_summary[false_alarms])
+
+Type Transactions = SUM(fraud_by_type[transactions])
+
+Type Fraud Transactions = SUM(fraud_by_type[fraud_transactions])
+
+Type Fraud Amount = SUM(fraud_by_type[fraud_amount])
+
+Type Total Amount = SUM(fraud_by_type[total_amount])
+
+Type Fraud Rate % = DIVIDE([Type Fraud Transactions], [Type Transactions], 0)
+
+Hour Transactions = SUM(fraud_by_hour[transactions])
+
+Hour Fraud Transactions = SUM(fraud_by_hour[fraud_transactions])
+
+Hour Fraud Rate % = DIVIDE([Hour Fraud Transactions], [Hour Transactions], 0)
+
+Day Transactions = SUM(fraud_by_day[transactions])
+
+Day Fraud Transactions = SUM(fraud_by_day[fraud_transactions])
+
+Day Fraud Amount = SUM(fraud_by_day[fraud_amount])
+
+Day Total Amount = SUM(fraud_by_day[total_amount])
+
+Cumulative Fraud = CALCULATE(SUM(fraud_by_day[fraud_transactions]), FILTER(ALL(fraud_by_day), fraud_by_day[sim_day] <= MAX(fraud_by_day[sim_day])))
+
+Band Transactions = SUM(fraud_by_amount_band[transactions])
+
+Band Fraud Transactions = SUM(fraud_by_amount_band[fraud_transactions])
+
+Band Fraud Rate % = DIVIDE([Band Fraud Transactions], [Band Transactions], 0)
+
+Sender Transactions = SUM(sender_zero_balance_pattern[transactions])
+
+Sender Fraud Transactions = SUM(sender_zero_balance_pattern[fraud_transactions])
+
+Sender Fraud Rate % = DIVIDE([Sender Fraud Transactions], [Sender Transactions], 0)
+
+Detection Caught = CALCULATE(SUM(detection_outcomes[transactions]), detection_outcomes[detection_outcome] = "Caught (flagged)")
+
+Detection Missed = CALCULATE(SUM(detection_outcomes[transactions]), detection_outcomes[detection_outcome] = "Missed (not flagged)")
+
+Is High Risk Type = IF([Type Fraud Rate %] > [Fraud Rate %], 1, 0)
