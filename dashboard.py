@@ -22,112 +22,188 @@ import streamlit as st
 # ════════════════════════════════════════════════════════════
 CUSTOM_CSS = """
 <style>
-    /* Global dark background */
+    /* ── Dynamic animated gradient background ── */
     .stApp {
-        background: #0f172a;
+        background: #0b1120;
         color: #e2e8f0;
+        animation: bgShift 20s ease-in-out infinite;
     }
 
-    /* Sidebar */
+    @keyframes bgShift {
+        0%, 100% {
+            background:
+                radial-gradient(ellipse 80% 60% at 20% 0%, rgba(59,130,246,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse 60% 50% at 80% 100%, rgba(168,85,247,0.07) 0%, transparent 50%),
+                radial-gradient(ellipse 50% 40% at 50% 50%, rgba(6,182,212,0.04) 0%, transparent 50%),
+                #0b1120;
+        }
+        33% {
+            background:
+                radial-gradient(ellipse 70% 55% at 70% 10%, rgba(168,85,247,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse 60% 50% at 15% 90%, rgba(59,130,246,0.07) 0%, transparent 50%),
+                radial-gradient(ellipse 50% 40% at 50% 50%, rgba(239,68,68,0.03) 0%, transparent 50%),
+                #0b1120;
+        }
+        66% {
+            background:
+                radial-gradient(ellipse 75% 60% at 30% 95%, rgba(6,182,212,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse 65% 45% at 85% 5%, rgba(245,158,11,0.06) 0%, transparent 50%),
+                radial-gradient(ellipse 50% 40% at 50% 50%, rgba(34,197,94,0.03) 0%, transparent 50%),
+                #0b1120;
+        }
+    }
+
+    /* ── Sidebar with glass effect ── */
     [data-testid="stSidebar"] {
-        background: #111827;
-        border-right: 1px solid #1f2937;
+        background: rgba(17,24,39,0.85) !important;
+        backdrop-filter: blur(20px);
+        border-right: 1px solid rgba(51,65,85,0.6);
+        box-shadow: inset -1px 0 30px rgba(0,0,0,0.3);
     }
     [data-testid="stSidebar"] .stMarkdown {
         color: #94a3b8;
     }
 
-    /* Headers */
-    h1, h2, h3 {
-        color: #f1f5f9 !important;
-        font-weight: 700 !important;
+    /* ── 3D navigation radio items ── */
+    [data-testid="stSidebar"] .stRadio > div {
+        gap: 6px;
     }
-    h1 { font-size: 2.4rem !important; letter-spacing: -0.5px; }
-    h2 { font-size: 1.6rem !important; color: #38bdf8 !important; }
-    h3 { font-size: 1.2rem !important; color: #fbbf24 !important; }
+    [data-testid="stSidebar"] .stRadio label {
+        font-weight: 600 !important;
+    }
 
-    /* KPI Cards */
+    /* ── Headers with glow ── */
+    h1 {
+        color: #f1f5f9 !important;
+        font-weight: 800 !important;
+        font-size: 2.4rem !important;
+        letter-spacing: -0.5px;
+        text-shadow: 0 0 30px rgba(56,189,248,0.3);
+    }
+    h2 {
+        color: #38bdf8 !important;
+        font-weight: 700 !important;
+        font-size: 1.6rem !important;
+        text-shadow: 0 0 20px rgba(56,189,248,0.2);
+    }
+    h3 {
+        color: #fbbf24 !important;
+        font-weight: 700 !important;
+        font-size: 1.2rem !important;
+        text-shadow: 0 0 15px rgba(251,191,36,0.2);
+    }
+
+    /* ── KPI Cards with 3D depth & glow ── */
     .stMetric {
-        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-        border: 1px solid #334155;
-        border-radius: 12px !important;
-        padding: 18px 20px !important;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.4);
-        transition: transform 0.2s;
+        background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%) !important;
+        border: 1px solid rgba(51,65,85,0.8) !important;
+        border-radius: 14px !important;
+        padding: 20px 22px !important;
+        box-shadow:
+            0 8px 32px rgba(0,0,0,0.5),
+            0 0 0 1px rgba(56,189,248,0.05),
+            inset 0 1px 0 rgba(255,255,255,0.03);
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    .stMetric::before {
+        content: "";
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, rgba(56,189,248,0.5), transparent);
     }
     .stMetric:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 30px rgba(56,189,248,0.15);
+        transform: translateY(-4px) !important;
+        box-shadow:
+            0 12px 40px rgba(0,0,0,0.6),
+            0 0 0 1px rgba(56,189,248,0.2),
+            0 0 30px rgba(56,189,248,0.1),
+            inset 0 1px 0 rgba(255,255,255,0.05);
     }
     .stMetric label {
         color: #64748b !important;
-        font-size: 0.85rem !important;
+        font-size: 0.8rem !important;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.8px;
+        font-weight: 600 !important;
     }
     .stMetric [data-testid="stMetricValue"] {
         color: #f1f5f9 !important;
-        font-size: 1.8rem !important;
+        font-size: 1.9rem !important;
         font-weight: 800 !important;
-    }
-    .stMetric [data-testid="stMetricDelta"] {
-        color: #4ade80 !important;
-        font-size: 0.8rem !important;
+        text-shadow: 0 0 20px rgba(241,245,249,0.1);
     }
 
-    /* Dataframes */
+    /* ── Insight cards ── */
+    .insight-card {
+        background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 16px 18px;
+        transition: transform 0.2s, box-shadow 0.2s;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .insight-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    }
+
+    /* ── Dataframes ── */
     .stDataFrame, [data-testid="stDataFrame"] {
-        background: #1e293b !important;
+        background: rgba(30,41,59,0.6) !important;
         border: 1px solid #334155;
         border-radius: 10px;
+        backdrop-filter: blur(10px);
     }
     [data-testid="stDataFrame"] table, .stDataFrame table {
         color: #e2e8f0 !important;
     }
     [data-testid="stDataFrame"] th, .stDataFrame th {
-        background: #1e293b !important;
+        background: rgba(30,41,59,0.9) !important;
         color: #38bdf8 !important;
+        font-weight: 700 !important;
     }
 
-    /* Caption */
+    /* ── Caption ── */
     .stCaption {
         color: #475569 !important;
         font-size: 0.85rem !important;
     }
 
-    /* Expander */
-    .stExpander {
-        border: 1px solid #334155;
-        border-radius: 10px;
-    }
-
-    /* Divider */
+    /* ── Divider with gradient ── */
     hr {
         border: none;
-        border-top: 1px solid #334155;
-        margin: 1rem 0;
+        border-top: 1px solid rgba(51,65,85,0.5);
+        margin: 1.2rem 0;
     }
 
-    /* Block container */
-    .stBlock {
-        background: transparent;
-    }
-
-    /* Buttons */
+    /* ── Buttons ── */
     .stButton>button, .stDownloadButton>button {
-        background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+        background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%) !important;
         color: white !important;
-        border: none;
-        border-radius: 8px;
-        font-weight: 600;
+        border: none !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        box-shadow: 0 4px 15px rgba(14,165,233,0.3);
+        transition: all 0.2s;
     }
     .stButton>button:hover, .stDownloadButton>button:hover {
-        background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%);
+        background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%) !important;
+        box-shadow: 0 6px 25px rgba(14,165,233,0.4);
+        transform: translateY(-2px);
     }
 
-    /* Plotly container */
+    /* ── Plotly chart containers with depth ── */
     .js-plotly-plot, .plotly-graph-div {
-        border-radius: 10px;
+        border-radius: 12px !important;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    }
+
+    /* ── Sidebar title with 3D glow ── */
+    .stSidebar h1, .stSidebar h2 {
+        text-shadow: 0 0 30px rgba(56,189,248,0.4);
     }
 </style>
 """
@@ -202,8 +278,8 @@ with st.sidebar:
 
     # Navigation
     page = st.radio(
-        "Navigation",
-        ["📊 Overview", "📈 Patterns", "💳 Amount & Sender", "🔍 Detection", "📋 Data Quality", "ℹ️ About Project"],
+        "🎯 Navigate",
+        ["📊 Overview", "📈 Patterns", "💳 Amount & Sender", "🔍 Detection", "📋 Quality", "✨ About Project"],
         label_visibility="collapsed",
     )
     st.markdown("---")
@@ -307,7 +383,7 @@ else:
         with insight1:
             st.markdown(
                 f"""
-                <div style="background:#1e293b;border-left:3px solid {C_FRAUD};padding:14px;border-radius:8px;">
+                <div class="insight-card" style="border-left:3px solid {C_FRAUD};">
                     <strong>🔴 Fraud Concentration</strong><br>
                     All 8,213 fraud cases are split between <strong>CASH_OUT (4,116)</strong> and
                     <strong>TRANSFER (4,097)</strong>. PAYMENT, DEBIT, and CASH_IN have zero fraud.
@@ -318,7 +394,7 @@ else:
         with insight2:
             st.markdown(
                 f"""
-                <div style="background:#1e293b;border-left:3px solid {C_ORANGE};padding:14px;border-radius:8px;">
+                <div class="insight-card" style="border-left:3px solid {C_ORANGE};">
                     <strong>🟠 Low Rule Detection</strong><br>
                     The rule detects only <strong>{RULE_RATE:.4f}%</strong> of fraud ({CAUGHT} of {FRAUD_TX:,}).
                     <strong>{MISSED:,}</strong> fraud cases go undetected — a critical gap.
@@ -479,7 +555,7 @@ else:
                 color=by_band_f["fraud_rate_pct"],
                 colorscale="YlOrRd",
                 showscale=True,
-                colorbar=dict(title="Fraud Rate %", titlefont=dict(color=C_LIGHT), tickfont=dict(color=C_LIGHT)),
+                colorbar=dict(title=dict(text="Fraud Rate %", font=dict(color=C_LIGHT)), tickfont=dict(color=C_LIGHT)),
                 sizemode="diameter",
                 sizeref=max(by_band_f["fraud_transactions"]) / 40,
                 line=dict(color=C_DARK, width=1),
@@ -657,7 +733,7 @@ else:
     # ════════════════════════════════════════════════════════════
     # PAGE 5 — DATA QUALITY
     # ════════════════════════════════════════════════════════════
-    elif page == "📋 Data Quality":
+    elif page == "📋 Quality":
         st.header("📋 Data Quality Report")
 
         st.subheader("Quality Checks Overview")
