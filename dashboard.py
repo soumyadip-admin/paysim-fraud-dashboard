@@ -312,7 +312,7 @@ by_band_f = by_band[by_band["amount_band"].isin(filter_band)].copy()
 # ════════════════════════════════════════════════════════════
 # Main Dashboard
 # ════════════════════════════════════════════════════════════
-if page == "ℹ️ About Project":
+if page == "✨ About Project":
     st.title("🛡️ PaySim Fraud Risk Dashboard")
     st.markdown(
         """
