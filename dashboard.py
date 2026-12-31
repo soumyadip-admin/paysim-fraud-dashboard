@@ -287,7 +287,7 @@ with st.sidebar:
     # Navigation
     page = st.radio(
         "🎯 Navigate",
-        ["📊 Overview", "📈 Patterns", "💳 Amount & Sender", "🔍 Detection", "📋 Quality", "✨ About Project"],
+        ["📊 Overview", "📈 Patterns", "💳 Amount & Sender", "🔍 Detection", "📋 Quality", "🔬 Advanced", "✨ About Project"],
         label_visibility="collapsed",
     )
     st.markdown("---")
@@ -780,6 +780,205 @@ else:
         ]
         for label, note in checks:
             st.markdown(f"- **{label}** — {note}")
+
+    # ════════════════════════════════════════════════════════════
+    # PAGE 6 — ADVANCED ANALYTICS
+    # ════════════════════════════════════════════════════════════
+    elif page == "🔬 Advanced":
+        st.header("🔬 Advanced Analytics")
+
+        # Viz 1: Fraud Amount by Transaction Type (horizontal bar)
+        st.subheader("1. Fraud Amount by Transaction Type")
+        fig_fa1 = go.Figure(go.Bar(
+            x=by_type_f["fraud_amount"],
+            y=by_type_f["transaction_type"],
+            orientation="h",
+            marker_color=[C_FRAUD if v > 0 else C_GRAY for v in by_type_f["fraud_amount"]],
+            text=by_type_f["fraud_amount"],
+            textposition="outside",
+            hovertemplate="<b>%{y}</b><br>Fraud Amount: $%{x:,.0f}<extra></extra>",
+        ))
+        fig_fa1.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            yaxis=dict(linecolor="#334155"),
+            height=380, showlegend=False, margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa1, width='stretch')
+
+        # Viz 2: Fraud Rate by Transaction Type (horizontal bar)
+        st.subheader("2. Fraud Rate by Transaction Type")
+        fig_fa2 = go.Figure(go.Bar(
+            x=by_type_f["fraud_rate_pct"],
+            y=by_type_f["transaction_type"],
+            orientation="h",
+            marker_color=[C_FRAUD if v > 0 else C_GRAY for v in by_type_f["fraud_rate_pct"]],
+            text=by_type_f["fraud_rate_pct"],
+            textposition="outside",
+            hovertemplate="<b>%{y}</b><br>Fraud Rate: %{x:.4f}%<extra></extra>",
+        ))
+        fig_fa2.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            yaxis=dict(linecolor="#334155"),
+            height=380, showlegend=False, margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa2, width='stretch')
+
+        # Viz 3: Transaction Volume by Hour (area)
+        st.subheader("3. Transaction Volume by Hour of Day")
+        fig_fa3 = go.Figure(go.Scatter(
+            x=by_hour["hour_of_day"],
+            y=by_hour["transactions"],
+            mode="lines",
+            fill="tozeroy",
+            fillcolor="rgba(59,130,246,0.15)",
+            line=dict(color=C_BLUE, width=2),
+            hovertemplate="<b>Hour %{x}</b><br>Transactions: %{y:,.0f}<extra></extra>",
+        ))
+        fig_fa3.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=380, margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa3, width='stretch')
+
+        # Viz 4: Fraud vs Non-Fraud by Hour (stacked bar)
+        st.subheader("4. Fraud vs Non-Fraud Transactions by Hour")
+        non_fraud_hour = by_hour["transactions"] - by_hour["fraud_transactions"]
+        fig_fa4 = go.Figure()
+        fig_fa4.add_trace(go.Bar(
+            x=by_hour["hour_of_day"], y=non_fraud_hour,
+            name="Non-Fraud", marker_color=C_BLUE, opacity=0.7,
+            hovertemplate="<b>Hour %{x}</b><br>Non-Fraud: %{y:,.0f}<extra></extra>",
+        ))
+        fig_fa4.add_trace(go.Bar(
+            x=by_hour["hour_of_day"], y=by_hour["fraud_transactions"],
+            name="Fraud", marker_color=C_FRAUD,
+            hovertemplate="<b>Hour %{x}</b><br>Fraud: %{y}<extra></extra>",
+        ))
+        fig_fa4.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            barmode="stack",
+            xaxis=dict(linecolor="#334155"), yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=400, legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color=C_LIGHT)),
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa4, width='stretch')
+
+        # Viz 5: Amount Band Fraud Rate (horizontal bar with gradient)
+        st.subheader("5. Fraud Rate by Amount Band")
+        band_sorted = by_band_f.sort_values("fraud_rate_pct", ascending=True)
+        fig_fa5 = go.Figure(go.Bar(
+            x=band_sorted["fraud_rate_pct"],
+            y=band_sorted["amount_band"],
+            orientation="h",
+            marker=dict(color=band_sorted["fraud_rate_pct"], colorscale="YlOrRd", line=dict(color=C_DARK, width=1)),
+            text=band_sorted["fraud_rate_pct"],
+            textposition="outside",
+            hovertemplate="<b>%{y}</b><br>Fraud Rate: %{x:.4f}%<extra></extra>",
+        ))
+        fig_fa5.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            yaxis=dict(linecolor="#334155"),
+            height=380, showlegend=False, margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa5, width='stretch')
+
+        # Viz 6: Fraud Amount by Amount Band (bar)
+        st.subheader("6. Fraud Transactions by Amount Band")
+        fig_fa6 = go.Figure(go.Bar(
+            x=by_band_f["amount_band"],
+            y=by_band_f["fraud_transactions"],
+            marker_color=[C_FRAUD if v > 0 else C_GRAY for v in by_band_f["fraud_transactions"]],
+            text=by_band_f["fraud_transactions"],
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>Fraud: %{y}<extra></extra>",
+        ))
+        fig_fa6.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155"), yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=380, showlegend=False, margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa6, width='stretch')
+
+        # Viz 7: Sender Transaction Volume (grouped bar)
+        st.subheader("7. Sender Transaction Volume by Type & Flag")
+        sender_sorted2 = sender.sort_values(["transaction_type", "sender_zero_balance_flag"])
+        fig_fa7 = go.Figure()
+        fig_fa7.add_trace(go.Bar(
+            x=sender_sorted2["transaction_type"],
+            y=sender_sorted2[sender_sorted2["sender_zero_balance_flag"] == 0]["transactions"],
+            name="Has Balance (flag=0)", marker_color=C_FRAUD,
+            hovertemplate="<b>%{x}</b><br>Has Balance: %{y:,.0f}<extra></extra>",
+        ))
+        fig_fa7.add_trace(go.Bar(
+            x=sender_sorted2["transaction_type"],
+            y=sender_sorted2[sender_sorted2["sender_zero_balance_flag"] == 1]["transactions"],
+            name="Zero Balance (flag=1)", marker_color=C_SAFE,
+            hovertemplate="<b>%{x}</b><br>Zero Balance: %{y:,.0f}<extra></extra>",
+        ))
+        fig_fa7.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            barmode="group",
+            xaxis=dict(linecolor="#334155"), yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=400, legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(color=C_LIGHT)),
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa7, width='stretch')
+
+        # Viz 8: Cumulative Fraud Amount (line)
+        st.subheader("8. Cumulative Fraud Amount Over Simulation Days")
+        cum_amount = by_day["fraud_amount"].cumsum()
+        fig_fa8 = go.Figure(go.Scatter(
+            x=by_day["sim_day"], y=cum_amount,
+            mode="lines",
+            fill="tozeroy",
+            fillcolor="rgba(239,68,68,0.1)",
+            line=dict(color=C_FRAUD, width=2.5),
+            hovertemplate="<b>Day %{x}</b><br>Cumulative Fraud Amount: $%{y:,.0f}<extra></extra>",
+        ))
+        fig_fa8.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=380, margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa8, width='stretch')
+
+        # Viz 9: Fraud Amount by Day (bar)
+        st.subheader("9. Daily Fraud Amount")
+        fig_fa9 = go.Figure(go.Bar(
+            x=by_day["sim_day"], y=by_day["fraud_amount"],
+            marker_color=C_ORANGE,
+            hovertemplate="<b>Day %{x}</b><br>Fraud Amount: $%{y:,.0f}<extra></extra>",
+        ))
+        fig_fa9.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            xaxis=dict(linecolor="#334155"), yaxis=dict(linecolor="#334155", gridcolor="#1e293b"),
+            height=380, showlegend=False, margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa9, width='stretch')
+
+        # Viz 10: Detection Outcome Donut
+        st.subheader("10. Detection Outcome Distribution")
+        fig_fa10 = go.Figure(go.Pie(
+            labels=by_outcome["detection_outcome"] + " (" + by_outcome["transaction_type"] + ")",
+            values=by_outcome["transactions"],
+            hole=0.4,
+            marker_colors=[C_SAFE if "Caught" in o else C_FRAUD for o in by_outcome["detection_outcome"]],
+            textinfo="label+percent",
+            hovertemplate="<b>%{label}</b><br>%{value} transactions (%{percent})<extra></extra>",
+        ))
+        fig_fa10.update_layout(
+            plot_bgcolor=C_DARK, paper_bgcolor=C_DARK, font=dict(color=C_LIGHT),
+            height=400,
+            legend=dict(orientation="v", font=dict(color=C_LIGHT)),
+            margin=dict(l=10, r=10, t=10, b=10),
+        )
+        st.plotly_chart(fig_fa10, width='stretch')
 
 
 st.markdown("---")
