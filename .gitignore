@@ -5,6 +5,9 @@ data/clean/
 # Python
 __pycache__/
 *.py[cod]
+
+# Showcase images (generated, stored on Google Drive)
+showcase_images/
 .venv/
 venv/
 .env
